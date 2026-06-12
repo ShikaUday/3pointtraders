@@ -789,8 +789,8 @@ function verifyEmailOTP(){
   } else setFieldErr('f-emailotp',true);
 }
 function sendMobileOTP(){
-  const mob=v('reg-mobile').trim();
-  if(mob.length<10){setFieldErr('f-mobile',true);return;}
+  const mob=v('reg-mobile').trim().replace(/\s+/g,'');
+  if(!/^[6-9]\d{9}$/.test(mob)){setFieldErr('f-mobile',true);document.querySelector('#f-mobile .err').textContent='Enter a valid 10-digit mobile number';return;}
   setFieldErr('f-mobile',false);
   document.getElementById('mobile-otp-hint').style.display='block';
   document.getElementById('f-mobileotp').style.display='block';
@@ -809,8 +809,14 @@ function doRegister(){
   if(!fname)setFieldErr('f-fname',true); else setFieldErr('f-fname',false);
   if(!lname)setFieldErr('f-lname',true); else setFieldErr('f-lname',false);
   if(!fname||!lname)return;
-  if(!emailVerified){showAlert(a,'Please verify your email address.');return;}
-  if(!mobileVerified){showAlert(a,'Please verify your mobile number.');return;}
+  if(!emailVerified){
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('reg-email').trim())){setFieldErr('f-email',true);}
+    showAlert(a,'Please verify your email address.');return;
+  }
+  if(!mobileVerified){
+    if(!/^[6-9]\d{9}$/.test(v('reg-mobile').trim().replace(/\s+/g,''))){setFieldErr('f-mobile',true);}
+    showAlert(a,'Please verify your mobile number.');return;
+  }
   if(pw.length<6){showAlert(a,'Password must be at least 6 characters.');return;}
   if(DB.users.find(u=>u.email===email)){showAlert(a,'Account already exists. Please sign in.');return;}
   const user={fname,lname,email,mobile:v('reg-mobile').trim(),password:pw};
@@ -876,7 +882,14 @@ function goStep2(){
   const fields=[['mf-fn','m-fname'],['mf-dob','m-dob'],['mf-gender','m-gender'],['mf-qual','m-qual'],['mf-institute','m-institute'],['mf-mob','m-mob'],['mf-city','m-city']];
   let ok=true;
   fields.forEach(([fid,iid])=>{if(!v(iid).trim()){setFieldErr(fid,true);ok=false;}else setFieldErr(fid,false);});
-  if(!ok){showAlert(document.getElementById('form-alert'),'Please fill all required fields.');return;}
+  // Extra: validate phone format
+  const mob=v('m-mob').trim().replace(/\s+/g,'');
+  if(!/^[6-9]\d{9}$/.test(mob)){
+    setFieldErr('mf-mob',true);
+    document.querySelector('#mf-mob .err').textContent='Enter a valid 10-digit mobile number';
+    ok=false;
+  }
+  if(!ok){showAlert(document.getElementById('form-alert'),'Please fill all required fields correctly.');return;}
   document.getElementById('form-alert').classList.remove('show');
   goStep(2);
 }
@@ -936,7 +949,7 @@ function showAdminSection(sec, btn){
   if(sec==='users')    renderUsers();
 }
 
-function renderAdminDashboard(){ renderOverview(); }
+function renderAdminDashboard(){ renderOverview(); renderPending(); renderConfirmed(); renderUsers(); renderAdminTable(); }
 
 // ── OVERVIEW ──
 function renderOverview(){
