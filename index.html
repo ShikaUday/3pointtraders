@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EduRegister – Student Registration Portal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@600;700;800&display=swap');
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -86,21 +87,21 @@
 
   /* ── DASH LAYOUT ── */
   .dash-layout { display:grid; grid-template-columns:240px 1fr; min-height:100vh; }
-  .sidebar { background:var(--white); border-right:1px solid var(--gray-200); display:flex; flex-direction:column; }
-  .sidebar-logo { font-family:'Sora',sans-serif; font-size:20px; font-weight:800; color:var(--indigo); padding:24px 24px 16px; border-bottom:1px solid var(--gray-200); display:flex; align-items:center; gap:8px; }
-  .sidebar-user { padding:16px 24px; border-bottom:1px solid var(--gray-200); font-size:13px; }
+  .sidebar { background:var(--white); border-right:1px solid var(--gray-200); display:flex; flex-direction:column; height:100vh; position:sticky; top:0; }
+  .sidebar-logo { font-family:'Sora',sans-serif; font-size:20px; font-weight:800; color:var(--indigo); padding:24px 24px 16px; border-bottom:1px solid var(--gray-200); display:flex; align-items:center; gap:8px; flex-shrink:0; }
+  .sidebar-user { padding:16px 24px; border-bottom:1px solid var(--gray-200); font-size:13px; flex-shrink:0; }
   .sidebar-user .name { font-weight:600; color:var(--gray-900); }
   .sidebar-user .email { color:var(--gray-400); margin-top:2px; font-size:12px; }
   .sidebar-user .role-chip { display:inline-block; margin-top:6px; padding:2px 10px; border-radius:999px; font-size:11px; font-weight:700; }
   .role-admin { background:#FEF3C7; color:#92400E; }
   .role-student { background:var(--indigo-light); color:var(--indigo); }
-  .sidebar nav { flex:1; padding:16px 12px; }
+  .sidebar nav { flex:1; padding:16px 12px; overflow-y:auto; min-height:0; }
   .nav-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--gray-400); padding:0 12px; margin-bottom:6px; margin-top:16px; }
   .nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--radius-sm); font-size:14px; font-weight:500; color:var(--gray-700); cursor:pointer; transition:all .15s; margin-bottom:2px; border:none; background:none; width:100%; text-align:left; }
   .nav-item:hover { background:var(--gray-100); }
   .nav-item.active { background:var(--indigo-light); color:var(--indigo); font-weight:600; }
   .nav-item .icon { font-size:18px; }
-  .sidebar-footer { padding:16px 12px; border-top:1px solid var(--gray-200); }
+  .sidebar-footer { padding:16px 12px; border-top:1px solid var(--gray-200); flex-shrink:0; }
   .main-content { background:var(--gray-50); overflow-y:auto; }
   .main-header { background:var(--white); border-bottom:1px solid var(--gray-200); padding:20px 32px; display:flex; align-items:center; justify-content:space-between; }
   .main-header h2 { font-family:'Sora',sans-serif; font-size:22px; font-weight:700; }
@@ -280,6 +281,17 @@
   .admin-login-panel { background:linear-gradient(135deg, #1E1B4B 0%, #312E81 100%); }
   .admin-login-panel .auth-logo { color:#A5B4FC; }
 
+  /* ── OFFLINE STUDENT REGISTRATION ── */
+  .offline-fields-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px 20px; }
+  .offline-match-item { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border:1.5px solid var(--gray-200); border-radius:var(--radius-sm); margin-bottom:10px; cursor:pointer; transition:all .15s; }
+  .offline-match-item:hover { border-color:var(--indigo); background:var(--indigo-light); }
+  .offline-match-item .om-name { font-weight:600; color:var(--gray-900); font-size:14px; }
+  .offline-match-item .om-sub { font-size:12px; color:var(--gray-400); margin-top:2px; }
+  .offline-toast { position:fixed; bottom:28px; right:28px; background:var(--green); color:#fff; padding:14px 22px; border-radius:var(--radius-sm); font-size:14px; font-weight:600; box-shadow:var(--shadow-lg); z-index:1100; display:flex; align-items:center; gap:8px; opacity:0; transform:translateY(10px); transition:all .25s; pointer-events:none; }
+  .offline-toast.show { opacity:1; transform:translateY(0); }
+  .offline-preview-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media(max-width:700px){ .offline-fields-grid, .offline-preview-grid { grid-template-columns:1fr; } }
+
   @media(max-width:900px){
     .auth-wrap { grid-template-columns:1fr; }
     .auth-panel { display:none; }
@@ -433,8 +445,7 @@
         <div id="admin-login-alert" class="alert alert-error"></div>
         <div class="field">
           <label>Admin username</label>
-          <input type="text" id="admin-uname" placeholder="admin">
-          <span class="hint">Default: admin</span>
+          <input type="text" id="admin-uname" placeholder="Enter admin username">
         </div>
         <div class="field">
           <label>Admin password</label>
@@ -442,7 +453,6 @@
             <input type="password" id="admin-pw" placeholder="Password">
             <button class="pw-toggle" onclick="togglePw('admin-pw',this)">👁️</button>
           </div>
-          <span class="hint">Default: admin123</span>
         </div>
         <button class="btn btn-primary" style="background:#1E1B4B" onclick="doAdminLogin()">Sign In to Admin →</button>
         <div class="toggle-row"><button class="link-btn" onclick="showPage('page-login')">← Back to student login</button></div>
@@ -535,6 +545,7 @@
         <button class="nav-item" id="anav-pending" onclick="showAdminSection('pending',this)"><span class="icon">⏳</span> Pending Review</button>
         <button class="nav-item" id="anav-confirmed" onclick="showAdminSection('confirmed',this)"><span class="icon">✅</span> Confirmed</button>
         <button class="nav-item" id="anav-users" onclick="showAdminSection('users',this)"><span class="icon">👥</span> Students</button>
+        <button class="nav-item" id="anav-offlinereg" onclick="showAdminSection('offlinereg',this)"><span class="icon">📥</span> Offline Student Registration</button>
       </nav>
       <div class="sidebar-footer">
         <button class="btn btn-sm" style="width:100%;background:rgba(255,255,255,.1);color:#fff;border:none" onclick="doAdminLogout()">🚪 Sign Out</button>
@@ -629,13 +640,83 @@
         </div>
       </div>
 
+      <!-- OFFLINE STUDENT REGISTRATION -->
+      <div id="admin-offlinereg" style="display:none">
+        <div class="main-header"><div><h2>Offline Student Registration</h2><div class="breadcrumb">Admin / Manage / Offline Student Registration</div></div></div>
+        <div class="main-body">
+
+          <!-- Upload -->
+          <div class="reg-table-wrap" style="margin-bottom:24px" id="offline-upload-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
+              <h3 style="margin-bottom:0">📁 Upload Excel Sheet</h3>
+              <button class="link-btn" id="offline-change-file-btn" style="display:none" onclick="toggleOfflineUploadArea()">Change file</button>
+            </div>
+            <div class="upload-area" id="offline-upload-area" style="margin-top:14px">
+              <input type="file" id="offline-excel-input" accept=".xlsx,.xls,.csv" onchange="handleOfflineExcelUpload(this)">
+              <div class="upload-icon">📊</div>
+              <p>Tap to select your Excel file (.xlsx, .xls, .csv)</p>
+              <small>All columns in your sheet are detected automatically</small>
+            </div>
+            <div id="offline-upload-status" style="margin-top:14px"></div>
+          </div>
+
+          <!-- Search -->
+          <div class="reg-table-wrap" id="offline-search-card" style="display:none;margin-bottom:24px">
+            <h3>🔍 Search Student by Phone Number</h3>
+            <div class="filter-bar" style="margin-bottom:0">
+              <input type="text" id="offline-search-phone" placeholder="Enter phone number…" oninput="if(event.target.value==='')document.getElementById('offline-search-msg').innerHTML=''" onkeydown="if(event.key==='Enter')searchOfflineStudent()">
+              <button class="btn btn-primary" style="width:auto" onclick="searchOfflineStudent()">Search</button>
+            </div>
+            <div id="offline-search-msg" style="margin-top:12px;font-size:13px"></div>
+          </div>
+
+          <!-- Multiple matches -->
+          <div class="reg-table-wrap" id="offline-matches-card" style="display:none;margin-bottom:24px">
+            <h3>Multiple matches found — select a student</h3>
+            <div id="offline-matches-list"></div>
+          </div>
+
+          <!-- Student detail / edit form -->
+          <div class="reg-table-wrap" id="offline-student-card" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px">
+              <h3 style="margin:0">✏️ Student Details <span style="font-weight:400;color:var(--gray-400);font-size:12px">(edit any field below)</span></h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-outline btn-sm" onclick="previewOfflineStudent()">👁 Preview</button>
+                <button class="btn btn-success btn-sm" onclick="saveOfflineStudent()">💾 Save Changes</button>
+                <button class="btn btn-outline btn-sm" onclick="downloadOfflineExcel()">⬇ Download Excel</button>
+              </div>
+            </div>
+            <div id="offline-student-fields" class="offline-fields-grid"></div>
+          </div>
+
+        </div>
+      </div>
+
     </main>
   </div>
 </div>
 
+<!-- toast -->
+<div class="offline-toast" id="offline-toast"><span>✅</span><span id="offline-toast-msg">Saved</span></div>
+
 <!-- ══════════════════════════════════════════
-     MODAL: REGISTRATION FORM
+     MODAL: OFFLINE STUDENT PREVIEW
 ══════════════════════════════════════════ -->
+<div class="modal-overlay" id="offline-preview-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>👁 Student Preview</h3>
+      <button class="modal-close" onclick="closeOfflinePreview()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="offline-preview-grid" id="offline-preview-grid"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px">
+        <button class="btn btn-outline btn-sm" onclick="closeOfflinePreview()">Close</button>
+        <button class="btn btn-primary btn-sm" style="width:auto" onclick="downloadOfflineExcel()">⬇ Download Excel</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="form-modal">
   <div class="modal">
     <div class="modal-header">
@@ -929,7 +1010,7 @@ function doAdminLogin(){
     isAdmin=true; sessionStorage.setItem('edu_admin','1');
     renderAdminDashboard(); showPage('page-admin');
   } else {
-    showAlert(a,'Invalid admin credentials. Try admin / admin123');
+    showAlert(a,'Invalid admin credentials. Please check your username and password.');
   }
 }
 function doAdminLogout(){ isAdmin=false; sessionStorage.removeItem('edu_admin'); showPage('page-login'); }
@@ -937,7 +1018,7 @@ function doAdminLogout(){ isAdmin=false; sessionStorage.removeItem('edu_admin');
 // ══════════════════════════════════════════
 // ADMIN SECTIONS
 // ══════════════════════════════════════════
-const adminSections=['overview','all','pending','confirmed','users'];
+const adminSections=['overview','all','pending','confirmed','users','offlinereg'];
 function showAdminSection(sec, btn){
   adminSections.forEach(s=>{ document.getElementById('admin-'+s).style.display=s===sec?'block':'none'; });
   document.querySelectorAll('#page-admin .nav-item').forEach(b=>b.classList.remove('active'));
@@ -1140,6 +1221,158 @@ function exportCSV(){
   const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
   a.download='registrations_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
 }
+
+// ══════════════════════════════════════════
+// OFFLINE STUDENT REGISTRATION (Excel import / search / edit)
+// ══════════════════════════════════════════
+let offlineHeaders = [];      // column headers, in original order
+let offlineRows = [];         // array of row objects {header: value}
+let offlineCurrentIndex = -1; // index in offlineRows currently loaded in the form
+let offlineFileName = 'students.xlsx';
+
+function detectPhoneColumns(headers){
+  const keys=['phone','mobile','contact','whatsapp','cell'];
+  return headers.filter(h=>keys.some(k=>String(h).toLowerCase().includes(k)));
+}
+function normPhone(val){ return String(val==null?'':val).replace(/\D/g,''); }
+function escAttr(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;'); }
+
+function handleOfflineExcelUpload(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  if(typeof XLSX==='undefined'){
+    document.getElementById('offline-upload-status').innerHTML='<div class="alert alert-error show">⚠️ Excel engine failed to load. Check your internet connection and try again.</div>';
+    return;
+  }
+  offlineFileName = file.name.replace(/\.[^.]+$/,'') + '_updated.xlsx';
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array'});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, {defval:''});
+      if(!json.length){
+        document.getElementById('offline-upload-status').innerHTML='<div class="alert alert-error show">⚠️ No rows found in this sheet.</div>';
+        return;
+      }
+      offlineHeaders = Object.keys(json[0]);
+      offlineRows = json;
+      offlineCurrentIndex = -1;
+      const phoneCols = detectPhoneColumns(offlineHeaders);
+      document.getElementById('offline-upload-status').innerHTML =
+        `<div class="alert alert-success show">✅ Loaded <strong>${offlineRows.length}</strong> students with <strong>${offlineHeaders.length}</strong> columns from <strong>${esc(file.name)}</strong>`+
+        (phoneCols.length? ` — phone column detected: <strong>${esc(phoneCols.join(', '))}</strong>.` : ` — ⚠️ no phone/mobile column detected, search will check all columns.`)+
+        `</div>`;
+      document.getElementById('offline-upload-area').style.display='none';
+      document.getElementById('offline-change-file-btn').style.display='inline';
+      document.getElementById('offline-search-card').style.display='block';
+      document.getElementById('offline-student-card').style.display='none';
+      document.getElementById('offline-matches-card').style.display='none';
+      document.getElementById('offline-search-phone').value='';
+      document.getElementById('offline-search-msg').innerHTML='';
+    }catch(err){
+      document.getElementById('offline-upload-status').innerHTML='<div class="alert alert-error show">⚠️ Could not read this file. Please upload a valid .xlsx, .xls or .csv file.</div>';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function toggleOfflineUploadArea(){
+  const area = document.getElementById('offline-upload-area');
+  const showing = area.style.display!=='none';
+  area.style.display = showing? 'none' : 'block';
+}
+
+function searchOfflineStudent(){
+  const msg = document.getElementById('offline-search-msg');
+  document.getElementById('offline-student-card').style.display='none';
+  document.getElementById('offline-matches-card').style.display='none';
+  const qRaw = v('offline-search-phone').trim();
+  if(!qRaw){ msg.innerHTML='<span style="color:var(--red)">Please enter a phone number to search.</span>'; return; }
+  if(!offlineRows.length){ msg.innerHTML='<span style="color:var(--red)">Please upload an Excel file first.</span>'; return; }
+  const q = normPhone(qRaw);
+  if(!q){ msg.innerHTML='<span style="color:var(--red)">Please enter a valid phone number.</span>'; return; }
+  const phoneCols = detectPhoneColumns(offlineHeaders);
+  const searchCols = phoneCols.length? phoneCols : offlineHeaders;
+  const matches=[];
+  offlineRows.forEach((row,idx)=>{
+    const hit = searchCols.some(c=>{
+      const cell = normPhone(row[c]);
+      return cell && (cell===q || cell.endsWith(q) || q.endsWith(cell));
+    });
+    if(hit) matches.push(idx);
+  });
+  if(matches.length===0){
+    msg.innerHTML='<span style="color:var(--red)">❌ No student found with that phone number.</span>';
+  } else if(matches.length===1){
+    msg.innerHTML='<span style="color:var(--green)">✅ Student found and loaded below.</span>';
+    loadOfflineStudentForm(matches[0]);
+  } else {
+    msg.innerHTML=`<span style="color:var(--amber)">⚠️ ${matches.length} matching students found — pick one below.</span>`;
+    const nameCol = offlineHeaders.find(h=>/name/i.test(h)) || offlineHeaders[0];
+    const phoneCol = phoneCols[0] || offlineHeaders[1] || offlineHeaders[0];
+    document.getElementById('offline-matches-list').innerHTML = matches.map(idx=>{
+      const row=offlineRows[idx];
+      return `<div class="offline-match-item" onclick="loadOfflineStudentForm(${idx})">
+        <div><div class="om-name">${esc(String(row[nameCol]??'(no name)'))}</div><div class="om-sub">${esc(String(row[phoneCol]??''))}</div></div>
+        <div style="color:var(--indigo);font-weight:600;font-size:13px">Select →</div>
+      </div>`;
+    }).join('');
+    document.getElementById('offline-matches-card').style.display='block';
+  }
+}
+
+function loadOfflineStudentForm(idx){
+  offlineCurrentIndex = idx;
+  const row = offlineRows[idx];
+  document.getElementById('offline-student-fields').innerHTML = offlineHeaders.map((h,i)=>`
+    <div class="field">
+      <label>${esc(String(h))}</label>
+      <input type="text" id="offline-fld-${i}" value="${escAttr(row[h])}">
+    </div>`).join('');
+  document.getElementById('offline-student-card').style.display='block';
+  document.getElementById('offline-matches-card').style.display='none';
+  document.getElementById('offline-student-card').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function saveOfflineStudent(){
+  if(offlineCurrentIndex<0) return;
+  const row = offlineRows[offlineCurrentIndex];
+  offlineHeaders.forEach((h,i)=>{ row[h] = v('offline-fld-'+i); });
+  document.getElementById('offline-search-msg').innerHTML='<span style="color:var(--green)">💾 Changes saved. Search again any time to confirm the update.</span>';
+  showOfflineToast('Changes saved successfully');
+}
+
+function previewOfflineStudent(){
+  if(offlineCurrentIndex<0) return;
+  document.getElementById('offline-preview-grid').innerHTML = offlineHeaders.map((h,i)=>{
+    const liveVal = v('offline-fld-'+i);
+    return `<div class="detail-item"><div class="di-label">${esc(String(h))}</div><div class="di-val">${esc(liveVal)||'—'}</div></div>`;
+  }).join('');
+  document.getElementById('offline-preview-modal').classList.add('open');
+}
+function closeOfflinePreview(){ document.getElementById('offline-preview-modal').classList.remove('open'); }
+
+function downloadOfflineExcel(){
+  if(!offlineRows.length){ return; }
+  if(typeof XLSX==='undefined'){ alert('Excel engine not available — check your internet connection.'); return; }
+  const ws = XLSX.utils.json_to_sheet(offlineRows, {header:offlineHeaders});
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Students');
+  XLSX.writeFile(wb, offlineFileName || 'students_updated.xlsx');
+  showOfflineToast('Excel file downloaded');
+}
+
+function showOfflineToast(msg){
+  const t=document.getElementById('offline-toast');
+  document.getElementById('offline-toast-msg').textContent=msg;
+  t.classList.add('show');
+  clearTimeout(window._offlineToastTimer);
+  window._offlineToastTimer=setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+document.getElementById('offline-preview-modal').addEventListener('click',function(e){if(e.target===this)closeOfflinePreview();});
 
 // ══════════════════════════════════════════
 // UTILS
